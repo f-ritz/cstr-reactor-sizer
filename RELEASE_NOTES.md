@@ -1,5 +1,5 @@
-# CSTR Designer 1.4.0
+# CSTR Designer 1.5.0
 
-Nonideal liquid mixing: equal-volume tanks-in-series, bypass and inactive volume, continuous gamma RTD, and tracer moment analysis with matching equivalent tanks. Under Tools, both modules provide plots and exportable results. Added analytical RTD moments/conversion and Fogler Q5-5B series-case tests; no claim that the supplied PDF includes the online RTD chapters.
+Bounded isothermal operating-point optimization for minimum volume, maximum conversion, maximum desired-product yield and maximum desired/undesired selectivity, with a minimum conversion constraint. Uses sampled candidates and multistart local refinement; does not guarantee global optimality. The Fogler Example 8-4 intermediate-product optimum and first-order volume design are regression-tested.
 
 Fogler regression suite retained. Windows x64 installer and portable distribution; publisher Fritz Wolfram.

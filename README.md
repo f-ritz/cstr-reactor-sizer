@@ -23,6 +23,7 @@ Built for chemical engineering students, researchers and practicing engineers, t
 | **Sensitivity analysis** | Examine conversion and temperature as reactor volume varies. |
 | **Reactor networks** | Rate series banks, parallel branches and whole-effluent recycle under Tools > Reactor network. |
 | **Nonideal mixing and RTD** | Rate liquid tanks-in-series with bypass/dead volume; plot residence-time distributions and fit tracer moments. |
+| **Operating-point optimization** | Search volume and temperature bounds to minimize volume or maximize conversion, net product yield or selectivity with a minimum conversion constraint. Isothermal only. |
 | **Project management** | Save and load JSON cases; export calculation reports and CSV analysis data. |
 
 ## Engineering basis
@@ -127,7 +128,7 @@ For gas models, temperature and pressure are used to calculate volume flow; no g
 
 The test suite compares results with analytical first-order, second-order, reversible, parallel and consecutive reaction cases, expanding ideal-gas stoichiometry, heat duties and adiabatic/jacket balances, transient analytical solutions and JSON round trips. It also checks seven selectable cases from six worked examples in Fogler with explicit source references, published outputs and rounding tolerances. See [BENCHMARKS.md](BENCHMARKS.md) for the verification table, including an inconsistency in the printed Example 12-3 result. The solver uses bounded residual checks, root polishing and fixed-temperature seeds for nonisothermal branches. Multistart may miss solutions, especially near turning points; a converged candidate does not establish stability. Volume sweeps follow the nearest-temperature candidate and can jump between branches.
 
-No built-in chemical property database, activity coefficients, phase equilibrium, dynamics of gas reactors, mechanical/safety sizing, catalyst transport limitation, plant optimization or linked-reactor flowsheet is included. Use only within the assumptions above; independently verify process designs and obtain appropriate engineering and safety review.
+No built-in chemical property database, activity coefficients, phase equilibrium, dynamics of gas reactors, mechanical/safety sizing, catalyst transport limitation, plant-wide economic optimization or arbitrary reactor flowsheet is included. Use only within the assumptions above; independently verify process designs and obtain appropriate engineering and safety review.
 
 ## Run from source
 

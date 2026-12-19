@@ -80,6 +80,7 @@ def add_tools(app,menu):
     menu.add_command(label="Cubic EOS properties…",command=lambda:eos_window(app))
     menu.add_command(label="Nonideal mixing and RTD…",command=lambda:rtd_window(app))
     menu.add_command(label="Tracer RTD moments…",command=lambda:tracer_window(app))
+    menu.add_command(label="Optimize reactor operation…",command=lambda:optimization_window(app))
 
 def stability_window(app):
     from .model import Model
@@ -146,3 +147,16 @@ def tracer_window(app):
         else: lines.append("Moment fit outside the supported gamma range.")
         return "\n".join(lines),(t,ys,"Time (s)","E(t) (1/s)")
     return tool_window(app,"Tracer RTD moments","Enter comma-separated sampling times and baseline-corrected tracer concentration/signal. The tool normalizes the area and calculates the mean, variance and equivalent tanks by moments.",[("times","Times (s)","0,1,2,3,4,5,6,8,10"),("signal","Tracer signals","0,0.4,0.6,0.5,0.3,0.18,0.09,0.02,0")],calculate,default_case=lambda:None)
+
+def optimization_window(app):
+    from .optimization import optimize,OBJECTIVES
+    def calculate(c,v):
+        found=optimize(c,v["objective"],numbers(v["volumes"]),numbers(v["temperatures"]),float(v["conversion"])/100,v["desired"].strip(),v["undesired"].strip())
+        r=found.result
+        return "\n".join([f"Objective: {v['objective']}",f"Objective value: {found.value:.9g}",f"Volume: {r.volume:.8g} L",
+                           f"Temperature: {r.temperature:.8g} K",f"Conversion: {r.conversion*100:.7g}%",f"Heat duty: {r.heat_kw:.7g} kW",
+                           f"Outlet mol/s: "+", ".join(f"{s.name}={f:.7g}" for s,f in zip(c.species,r.flows)),
+                           f"Evaluations: {found.evaluations}; selected point {'converged locally' if found.local_converged else 'from feasible sampled/refined points'}",
+                           "Finite bounded search; no global optimum guaranteed. Verify assumptions and constraints independently."])
+    c=app.case
+    return tool_window(app,"Optimize reactor operation","Isothermal operating-point search over volume and reactor temperature. Objectives: minimum volume, maximum conversion, maximum yield (net desired product per fed target), maximum selectivity (net desired/net undesired product). Specify a minimum conversion constraint; no economic or safety constraints.",[("objective","Objective","minimum volume"),("volumes","Volume bounds (L), min,max","1,10000"),("temperatures","Temperature bounds (K), min,max",f"{c.temperature},{c.temperature}"),("conversion","Minimum conversion (%)","50"),("desired","Desired product (yield/selectivity)",""),("undesired","Undesired product (selectivity)","")],calculate)

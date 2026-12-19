@@ -56,3 +56,7 @@ Smith, Van Ness, Abbott and Swihart, 8th ed., Table 3.1 and Problem 3.46(d,e), p
 ## Nonideal mixing and RTD checks
 
 Fogler question Q5-5B, chapter 5, extends Example 5-2 to three 800-US-gallon CSTRs in series. At the rounded fresh flow 7.2 L/s and rate constant 0.0052 1/s, the independent formula X = 1 - (1 + kV/q)^(-3) provides the reference for the regression (not a printed solution). RTD exponential and gamma normalization/moment checks are analytical. Chapters 16–18 are listed as online chapters and are not included in the supplied printed-edition PDF.
+
+## Optimization checks
+
+Example 8-4 (pp. 314–316): the isothermal optimizer independently searches for maximum intermediate B yield in two consecutive first-order reactions. It finds space time 3.16228 h and B concentration about 0.75049 mol/L, in agreement with the published 3.16 h and 0.75 mol/L. The minimum-volume constraint is also compared with the analytical first-order design equation.
