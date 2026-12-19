@@ -20,6 +20,7 @@ Built for chemical engineering students, researchers and practicing engineers, t
 | **Steady-state analysis** | Search for distinct solutions of the nonlinear material and energy balances; select individual temperature branches. |
 | **Dynamic simulation** | Simulate constant-volume liquid reactor startup using stiff ODE integration. |
 | **Sensitivity analysis** | Examine conversion and temperature as reactor volume varies. |
+| **Reactor networks** | Rate series banks, parallel branches and whole-effluent recycle under Tools > Reactor network. |
 | **Project management** | Save and load JSON cases; export calculation reports and CSV analysis data. |
 
 ## Engineering basis
@@ -33,7 +34,7 @@ The software implements these equations independently. Fogler's worked examples 
 
 ## Verified textbook benchmarks
 
-Version 1.0.1 includes 27 automated tests, including regression against seven Fogler cases. Those seven cases are available directly from the application's example selector, with source references and expected results shown in the interface.
+The original validation suite includes 27 automated tests, including regression against seven Fogler cases. Those seven cases are available directly from the application's example selector, with source references and expected results shown in the interface.
 
 | Fogler example | Published reference | Calculated result |
 | --- | ---: | ---: |
@@ -48,6 +49,8 @@ Version 1.0.1 includes 27 automated tests, including regression against seven Fo
 In Example 12-6, all five steady-state temperatures agree with the printed values within 2 K, with outlet concentrations within 0.0025 mol/L. Example 12-3 contains a discrepancy between the printed graphical conversion and its final equations; the solver is verified against the independently evaluated equations instead.
 
 See **[BENCHMARKS.md](BENCHMARKS.md)** for the full comparison, page numbers, unit conversions and numerical tolerances.
+
+The network solver additionally reproduces both branches of Fogler Example 5-2(b), using the rounded 3.62 L/s per branch and equal 3,028 L volumes. Other network tests use independently derived analytical references.
 
 ## Download
 
@@ -138,3 +141,4 @@ Run numerical tests with `python -m unittest discover -s tests -v`. On a desktop
 ## License
 
 MIT. See [LICENSE](LICENSE).
+

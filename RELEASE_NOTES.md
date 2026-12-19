@@ -1,10 +1,5 @@
-## CSTR Designer 1.0.1
+# CSTR Designer 1.1.0
 
-- Fixed the title-bar and child-window icon; Windows now uses the packaged CSTR tank icon.
-- Publisher metadata: **Fritz Wolfram**, including the EXE version resource, setup executable, and Installed Apps entry. The binaries remain unsigned.
-- Seven selectable Fogler worked-example benchmarks covering sizing, excess-reactant modeling, consecutive and complex reactions, adiabatic/cooling-coil balances, and five distinct steady states.
-- Published reference values displayed in Setup and Results for unmodified examples. The default is Fogler Example 5-2(a). See the README and BENCHMARKS.md for citations, rounding tolerances and the Example 12-3 printed-answer discrepancy.
-- Improved nonlinear solver recovers all five steady states of Example 12-6 and verifies residuals. Apparent zero-order excess reactants may participate in steady-state balance calculations; their transient simulation remains unsupported.
-- Automated tests expand to 27, including verified Windows install and publisher metadata checks in CI.
+Reactor networks: rate series-connected banks with independently sized parallel branches, configurable split fractions and whole-effluent recycle. View branch outlet flows, temperature, conversion and heat duty from Tools > Reactor network. The common chemistry, thermal mode and pressure come from the active case. Total UA is allocated by vessel volume. Recycle uses checked fixed-point convergence. Added five analytical and Fogler parallel-branch tests.
 
-Download the setup executable to install or upgrade in place, or extract the portable ZIP. No Python installation is required.
+Fogler regression suite retained. Windows x64 installer and portable distribution; publisher Fritz Wolfram.

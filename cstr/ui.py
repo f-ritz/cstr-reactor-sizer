@@ -167,6 +167,8 @@ class App(tk.Tk):
         file.add_command(label="Save project…",command=self.save_project)
         file.add_separator(); file.add_command(label="Export calculation report…",command=self.export_report); file.add_command(label="Exit",command=self.close)
         menu.add_cascade(label="File",menu=file)
+        from .advanced import add_tools
+        tools= tk.Menu(menu,tearoff=False); add_tools(self,tools); menu.add_cascade(label="Tools",menu=tools)
         helpmenu=tk.Menu(menu,tearoff=False); helpmenu.add_command(label="Quick start",command=self.help)
         helpmenu.add_command(label="About and limitations",command=lambda:messagebox.showinfo("CSTR Designer",f"Version {__version__}\nPublisher: Fritz Wolfram\nPreliminary single-phase ideal CSTR modeling.\nNot a mechanical design or process safety tool.\nRead the included README for methods and assumptions.",parent=self))
         menu.add_cascade(label="Help",menu=helpmenu); self.config(menu=menu)

@@ -30,12 +30,12 @@ Book values are rounded tabulated results rather than exact roots. Tests allow a
 
 ## Model mapping and source caveats
 
-- Example 5-2 uses the book's rounded 7.2 L/s and 0.0052 s^-1, not the more precise values before rounding; the 55 °C kinetics are from Example 5-1. Part (b) models one of two equal independent branches, not a linked reactor network. Excess water is consumed stoichiometrically with apparent zero-order kinetics. No reference thermophysical data for these isothermal examples are supplied; heat duty is not validated.
+- Example 5-2 uses the book's rounded 7.2 L/s and 0.0052 s^-1, not the more precise values before rounding; the 55 °C kinetics are from Example 5-1. Part (b) models one of two equal independent branches, in the original single-vessel comparison; v1.1 additionally tests the full parallel network. Excess water is consumed stoichiometrically with apparent zero-order kinetics. No reference thermophysical data for these isothermal examples are supplied; heat duty is not validated.
 - Example 8-4 specifies space time and inlet concentration rather than a flow/volume combination. A 1 L/h normalization is used. Concentrations and space time are invariant to that arbitrary basis. The reported yield is not used because the text gives differing rounded yield values.
 - Example 8-6 uses species disappearance rates, so reaction 2's coefficient is divided by its stoichiometric consumption coefficient of C (3) when mapped to a reaction-event rate.
 - Examples 12-3 and 12-4 use the final printed equations, which specify a heat of reaction of -36,400 Btu/lb-mol at 528 °R and an activation-temperature factor of 16,306 °R. Conversion at the adiabatic intersection is inconsistent with the printed graphical 83% answer; the regression independently solves the two stated equations instead. Both app and book identify an adiabatic temperature above the example's stated limit of 585 °R (325 K). This is a textbook comparison, not an operating recommendation.
 - Example 12-6 uses standard calorie-to-joule conversion, the printed reference rates, and 330 K for the coolant temperature as used in the worked solution. Small deviations from the table are expected given its precision. The improved solver uses isothermal seeds across the allowable temperature interval and checks the coupled material and energy balance for each candidate.
-- Only steady-state, single-phase cases compatible with the present model are included. Other Fogler problems with tabulated rates, series-connected vessels, detailed thermodynamic equilibria, or more complex dynamics are not represented as implemented features.
+- Only steady-state, single-phase cases compatible with the present model are included. Other Fogler problems with tabulated rates, more complex series-connected vessels, detailed thermodynamic equilibria, or more complex dynamics are not represented as implemented features.
 
 ## Run validation
 
