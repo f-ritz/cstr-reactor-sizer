@@ -48,3 +48,7 @@ The Fogler regressions are in `tests/test_fogler.py`. The Windows workflow also 
 ## Additional stability verification
 
 The five calculated Example 12-6 states yield stable, unstable, stable, unstable, stable local classifications under the constant-volume liquid model. This classification is a computed result, not a quoted textbook answer. Analytical first-order eigenvalues and energy closure along the jacket locus are also tested.
+
+## Cubic EOS textbook exercise
+
+Smith, Van Ness, Abbott and Swihart, 8th ed., Table 3.1 and Problem 3.46(d,e), p. 125: SF6 at 348.15 K and 15 bar, Tc = 318.7 K, Pc = 37.6 bar, acentric factor = 0.286. PR computes Z = 0.88176026, V = 1.7016093 L/mol; SRK computes Z = 0.89491707, V = 1.7269991 L/mol. The values were independently verified using the fixed-point equation (3.48), not claimed as published numerical answers.

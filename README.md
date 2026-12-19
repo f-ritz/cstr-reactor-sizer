@@ -15,7 +15,7 @@ Built for chemical engineering students, researchers and practicing engineers, t
 | **Reactor design** | Size a CSTR for a target conversion. |
 | **Performance rating** | Determine conversion, outlet composition, residence time on an inlet flow basis, temperature and heat duty for a specified volume. |
 | **Reaction kinetics** | Define multiple, parallel, consecutive or reversible reactions using concentration-based power laws and Arrhenius temperature dependence. |
-| **Fluid models** | Constant-flow liquid mixtures or ideal-gas mixtures at specified pressure. |
+| **Fluid models** | Constant-flow liquids, ideal gases, and single-vapor PR/SRK cubic equations of state at specified pressure. |
 | **Thermal operation** | Isothermal, adiabatic and nonisothermal operation with constant-temperature utility heat exchange. |
 | **Steady-state analysis** | Search for distinct solutions of the nonlinear material and energy balances; select individual temperature branches. |
 | **Dynamic simulation** | Simulate constant-volume liquid reactor startup using stiff ODE integration. |
@@ -29,7 +29,7 @@ Built for chemical engineering students, researchers and practicing engineers, t
 Two standard chemical engineering textbooks provide the principal theoretical references:
 
 - **H. Scott Fogler — _Essentials of Chemical Reaction Engineering_, 2nd edition (2018).** The reaction engineering methodology covers CSTR mole balances, reaction kinetics, stoichiometry, multiple reactions, energy balances and nonisothermal reactor analysis. Seven selectable cases are derived from six worked examples in the book.
-- **J. M. Smith, H. C. Van Ness, M. M. Abbott and M. T. Swihart — _Introduction to Chemical Engineering Thermodynamics_, 8th edition.** The thermodynamic framework informs the open-system energy balance, ideal-gas volumetric model, heat capacities, formation enthalpies and reaction heat calculations.
+- **J. M. Smith, H. C. Van Ness, M. M. Abbott and M. T. Swihart — _Introduction to Chemical Engineering Thermodynamics_, 8th edition.** The thermodynamic framework informs the open-system energy balance, ideal and cubic-gas volumetric models, heat capacities, formation enthalpies and reaction heat calculations.
 
 The software implements these equations independently. Fogler's worked examples are used for numerical verification; the thermodynamics textbook is a theoretical reference, not a claim of exhaustive textbook validation.
 
@@ -63,6 +63,8 @@ Open [Releases](https://github.com/f-ritz/cstr-reactor-sizer/releases) and selec
 | CSTR-Designer-Portable-x64.zip | Extract the entire archive to a folder and run CSTRDesigner.exe. Keep the accompanying files together. |
 
 Publisher: **Fritz Wolfram**. Windows 10/11 x64. No Python installation or internet connection is required for either packaged distribution. Binaries are unsigned (the publisher field is not a signing certificate); verify that the download originates from this repository before running it. The build workflow also publishes downloadable artifacts under Actions.
+
+For cubic gas calculations choose Peng–Robinson or Soave–Redlich–Kwong in Setup and enter critical temperature (K), critical pressure (bar), and acentric factor in Components. The model uses classical quadratic mixing (binary interaction parameters zero), the largest admissible root and ideal-gas reference enthalpies with a cubic residual enthalpy correction. No fugacity, flash or phase stability calculations are included; restricted to single vapor phase. Tools > Cubic EOS properties reproduces Smith et al. Problem 3.46(d,e) inputs. Cubic EOS is not supported in reactor networks.
 
 ## Quick start
 
@@ -118,13 +120,13 @@ The energy balance is heat input minus outlet-minus-inlet enthalpy flow, neglect
 
 Startup is available only for constant-volume, constant-flow liquids. Initial concentrations equal the feed concentrations; initial temperature is the inlet temperature, or setpoint for isothermal operation. Solver limits stop thermal startup and are numerical bounds, **not physical safety thresholds**.
 
-For ideal gas, temperature and pressure are used to calculate volume flow; no gas holdup, pressure control or gas transient model is implemented. Reversible reaction constants are supplied independently; the program does not enforce thermodynamic consistency or calculate equilibrium constants from Gibbs energy.
+For gas models, temperature and pressure are used to calculate volume flow; no gas holdup, pressure control or gas transient model is implemented. Reversible reaction constants are supplied independently; the program does not enforce thermodynamic consistency or calculate equilibrium constants from Gibbs energy.
 
 ## Validation and limitations
 
 The test suite compares results with analytical first-order, second-order, reversible, parallel and consecutive reaction cases, expanding ideal-gas stoichiometry, heat duties and adiabatic/jacket balances, transient analytical solutions and JSON round trips. It also checks seven selectable cases from six worked examples in Fogler with explicit source references, published outputs and rounding tolerances. See [BENCHMARKS.md](BENCHMARKS.md) for the verification table, including an inconsistency in the printed Example 12-3 result. The solver uses bounded residual checks, root polishing and fixed-temperature seeds for nonisothermal branches. Multistart may miss solutions, especially near turning points; a converged candidate does not establish stability. Volume sweeps follow the nearest-temperature candidate and can jump between branches.
 
-No built-in chemical property database, nonideal equation of state, activity coefficients, phase equilibrium, dynamics of gas reactors, mechanical/safety sizing, catalyst transport limitation, plant optimization or linked-reactor flowsheet is included. Use only within the assumptions above; independently verify process designs and obtain appropriate engineering and safety review.
+No built-in chemical property database, activity coefficients, phase equilibrium, dynamics of gas reactors, mechanical/safety sizing, catalyst transport limitation, plant optimization or linked-reactor flowsheet is included. Use only within the assumptions above; independently verify process designs and obtain appropriate engineering and safety review.
 
 ## Run from source
 

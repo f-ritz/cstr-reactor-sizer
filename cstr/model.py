@@ -9,6 +9,7 @@ import math
 import numpy as np
 from scipy.optimize import least_squares, root
 from scipy.integrate import solve_ivp
+from .eos import EOS_NAMES, gas_state
 
 R = 8.314462618
 RG = 0.08314462618
@@ -20,6 +21,9 @@ class Species:
     feed: float = 0.0  # mol/s
     cp: float = 100.0  # J/(mol K)
     href: float = 0.0  # kJ/mol
+    tc: float = 0.0  # K, cubic EOS only
+    pc: float = 0.0  # bar, cubic EOS only
+    omega: float = 0.0  # acentric factor
 
 @dataclass
 class Reaction:
@@ -107,7 +111,7 @@ class Model:
             raise ValueError("Enter at least two species with distinct, nonempty names.")
         if not case.reactions:
             raise ValueError("Add at least one reaction.")
-        if case.phase not in ("Liquid", "Ideal gas") or case.thermal not in ("Isothermal", "Adiabatic", "Jacketed") or case.mode not in ("Design", "Rating"):
+        if case.phase not in ("Liquid", "Ideal gas", *EOS_NAMES) or case.thermal not in ("Isothermal", "Adiabatic", "Jacketed") or case.mode not in ("Design", "Rating"):
             raise ValueError("Select valid phase, thermal and calculation modes.")
         self.fin = np.array([s.feed for s in case.species], dtype=float)
         self.cp = np.array([s.cp for s in case.species], dtype=float)
@@ -145,7 +149,7 @@ class Model:
             raise ValueError("Design requires a fed target species and conversion strictly between 0 and 100%.")
         self.fscale = max(float(self.fin.sum()), 1e-12)
         self.escale = max(1.0,float(np.dot(self.fin,self.cp))*100, self.fscale*1000,case.ua*100 if case.thermal=="Jacketed" else 0)
-        self.qin = case.flow if case.phase == "Liquid" else self.fin.sum()*RG*case.tin/case.pressure
+        self.qin = self.concentrations(self.fin,case.tin)[1]
 
     def vector(self, data):
         unknown = set(data)-set(self.names)
@@ -156,8 +160,16 @@ class Model:
     def enthalpy(self, t):
         return self.href+self.cp*(t-TREF)
 
+    def flow_enthalpy(self,f,t):
+        ideal=float(f@self.enthalpy(t))
+        if self.case.phase in EOS_NAMES and np.maximum(f,0).sum()>0:
+            ideal+=float(np.maximum(f,0).sum())*gas_state(self.case.phase,t,self.case.pressure,f,self.case.species).h_departure
+        return ideal
+
     def concentrations(self, f, t):
         q = self.case.flow if self.case.phase == "Liquid" else float(f.sum())*RG*t/self.case.pressure
+        if self.case.phase in EOS_NAMES and q>1e-30:
+            q*=gas_state(self.case.phase,t,self.case.pressure,f,self.case.species).z
         if q <= 1e-30:
             return np.zeros(len(f)),q
         return f/q,q
@@ -182,7 +194,7 @@ class Model:
         c,q=self.concentrations(f,t)
         rates=self.rates(c,t)
         material=self.fin-f+v*(self.nu@rates)
-        required=float(f@self.enthalpy(t)-self.fin@self.enthalpy(self.case.tin))
+        required=self.flow_enthalpy(f,t)-self.flow_enthalpy(self.fin,self.case.tin)
         energy=self.heat(t)-required
         return material,energy,required,c,q,rates
 

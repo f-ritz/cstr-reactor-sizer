@@ -13,6 +13,7 @@ from tkinter import ttk, messagebox, filedialog
 import numpy as np
 from . import __version__
 from .model import Case, Species, Reaction, Model
+from .eos import EOS_NAMES, gas_state
 from .benchmarks import BENCHMARKS, ALL_EXAMPLES, DEFAULT_EXAMPLE, get_example, FOGLER
 
 BG = "#f1f5f9"
@@ -214,7 +215,7 @@ class App(tk.Tk):
         self.field(a,2,"conversion","Target conversion (%)",80,"Design only")
         self.field(a,3,"volume","Reactor volume (L)",4,"Rating only")
         self.field(a,4,"vmax","Maximum volume (L)",1e7,"Numerical search bound")
-        self.field(b,0,"phase","Fluid model","Liquid",options=("Liquid","Ideal gas"))
+        self.field(b,0,"phase","Fluid model","Liquid",options=("Liquid","Ideal gas",*EOS_NAMES))
         self.field(b,1,"flow","Liquid feed flow (L/s)",1,"Constant volumetric flow")
         self.field(b,2,"pressure","Pressure (bar abs)",1,"Gas only")
         self.field(b,3,"tin","Feed temperature (K)",298.15)
@@ -240,13 +241,13 @@ class App(tk.Tk):
 
     def component_page(self):
         p=self.pages[1]; self.heading(p,"Feed and chemical species","Add every reactant, product and inert. Enter zero feed for products absent from the inlet.")
-        self.species_tree=self.table(p,[("name","Species",140),("feed","Inlet (mol/s)",140),("cp","Cp (J/mol K)",160),("h","Reference H (kJ/mol)",200)])
+        self.species_tree=self.table(p,[("name","Species",140),("feed","Inlet (mol/s)",140),("cp","Cp (J/mol K)",160),("h","Reference H (kJ/mol)",200),("tc","Tc (K)",100),("pc","Pc (bar)",100),("omega","Acentric factor",110)])
         box=ttk.Frame(p); box.pack(fill="x",pady=10)
         ttk.Button(box,text="Add species",command=lambda:self.edit_species(None)).pack(side="left")
         ttk.Button(box,text="Edit selected",command=lambda:self.selected_edit("species")).pack(side="left",padx=5)
         ttk.Button(box,text="Remove",command=lambda:self.remove("species")).pack(side="left")
         self.species_tree.bind("<Double-1>",lambda _:self.selected_edit("species"))
-        ttk.Label(p,text="For energy balances, use consistent species reference enthalpies (normally standard formation enthalpies at 298.15 K) and positive constant molar heat capacities. All-zero enthalpies imply zero reference reaction heat.",style="Hint.TLabel",wraplength=800).pack(anchor="w")
+        ttk.Label(p,text="For energy balances, use consistent species reference enthalpies (normally standard formation enthalpies at 298.15 K) and positive constant molar heat capacities. All-zero enthalpies imply zero reference reaction heat. For cubic gas models enter critical temperature, pressure and acentric factor for every species.",style="Hint.TLabel",wraplength=800).pack(anchor="w")
 
     def reaction_page(self):
         p=self.pages[2]; self.heading(p,"Define your reaction network","Power-law kinetics with forward and optional reverse rates. Use multiple reactions for series and parallel chemistry.")
@@ -302,14 +303,14 @@ class App(tk.Tk):
     def refresh_states(self):
         if not all(k in self.inputs for k in ("phase","thermal","mode","jacket","ua","temperature","flow","pressure","volume","conversion")): return
         phase=self.vars["phase"].get(); thermal=self.vars["thermal"].get(); mode=self.vars["mode"].get()
-        for key,enabled in {"flow":phase=="Liquid","pressure":phase=="Ideal gas","jacket":thermal=="Jacketed","ua":thermal=="Jacketed","temperature":thermal=="Isothermal","volume":mode=="Rating","conversion":mode=="Design"}.items():
+        for key,enabled in {"flow":phase=="Liquid","pressure":phase!="Liquid","jacket":thermal=="Jacketed","ua":thermal=="Jacketed","temperature":thermal=="Isothermal","volume":mode=="Rating","conversion":mode=="Design"}.items():
             self.inputs[key].configure(state="normal" if enabled else "disabled")
 
     def refresh_tables(self):
         for t in (self.species_tree,self.rx_tree):
             for item in t.get_children(): t.delete(item)
         for i,s in enumerate(self.case.species):
-            self.species_tree.insert("", "end",iid=str(i),values=(s.name,fmt(s.feed),fmt(s.cp),fmt(s.href)))
+            self.species_tree.insert("", "end",iid=str(i),values=(s.name,fmt(s.feed),fmt(s.cp),fmt(s.href),fmt(s.tc),fmt(s.pc),fmt(s.omega)))
         for i,r in enumerate(self.case.reactions):
             self.rx_tree.insert("", "end",iid=str(i),values=(r.name,pairs(r.stoich),fmt(r.k),fmt(r.ea),fmt(r.tref),fmt(r.kr)))
         names=[s.name for s in self.case.species]; self.inputs["target_species"].configure(values=names)
@@ -363,12 +364,12 @@ class App(tk.Tk):
     def edit_species(self,i):
         if self.running: return
         s=Species("") if i is None else self.case.species[i]
-        fields=[("name","Name",s.name,"Unique identifier, e.g. A or Water"),("feed","Inlet (mol/s)",s.feed,"Zero for species absent in feed"),("cp","Cp (J/mol K)",s.cp,"Constant molar heat capacity"),("href","Reference H (kJ/mol)",s.href,"Consistent reference enthalpy at 298.15 K")]
+        fields=[("name","Name",s.name,"Unique identifier, e.g. A or Water"),("feed","Inlet (mol/s)",s.feed,"Zero for species absent in feed"),("cp","Cp (J/mol K)",s.cp,"Constant molar heat capacity"),("href","Reference H (kJ/mol)",s.href,"Consistent reference enthalpy at 298.15 K"),("tc","Critical T (K)",s.tc,"Required for cubic gas models"),("pc","Critical P (bar)",s.pc,"Required for cubic gas models"),("omega","Acentric factor",s.omega,"Required for cubic gas models")]
         def save(d):
             n=d["name"]
             if not n or ":" in n or ";" in n or any(x.name==n for j,x in enumerate(self.case.species) if j!=i): raise ValueError("Use a unique name without ':' or ';'.")
-            new=Species(n,float(d["feed"]),float(d["cp"]),float(d["href"]))
-            if not all(math.isfinite(x) for x in (new.feed,new.cp,new.href)) or new.feed<0 or new.cp<=0: raise ValueError("Feed must be nonnegative and Cp positive.")
+            new=Species(n,float(d["feed"]),float(d["cp"]),float(d["href"]),float(d["tc"]),float(d["pc"]),float(d["omega"]))
+            if not all(math.isfinite(x) for x in (new.feed,new.cp,new.href,new.tc,new.pc,new.omega)) or new.feed<0 or new.cp<=0 or min(new.tc,new.pc)<0: raise ValueError("Feed must be nonnegative and Cp positive.")
             if i is None: self.case.species.append(new)
             else:
                 self.case.species[i]=new
@@ -451,7 +452,11 @@ class App(tk.Tk):
             f=r.flows[i]
             self.out_tree.insert("","end",values=(s.name,fmt(s.feed),fmt(f),fmt(r.concentrations[i]),fmt(f-s.feed),fmt(f/sum(r.flows))))
         rates="     ".join(f"{rx.name}: {val:.5g}" for rx,val in zip(case.reactions,r.rates))
-        self.rate_label.configure(text=f"Net rates (mol/L/s): {rates}\nMaximum scaled balance residual: {r.residual:.3g}")
+        extra=""
+        if case.phase in EOS_NAMES:
+            g=gas_state(case.phase,r.temperature,case.pressure,r.flows,case.species)
+            extra=f"\nVapor-root Z: {g.z:.6g}; H departure: {g.h_departure:.6g} J/mol; admissible roots: {len(g.roots)} (phase stability not checked)"
+        self.rate_label.configure(text=f"Net rates (mol/L/s): {rates}\nMaximum scaled balance residual: {r.residual:.3g}"+extra)
         self.warning.configure(text=f"{len(self.results)} candidate(s) found. Search is not exhaustive; dynamic stability is not established. Verify stoichiometry, property data, model assumptions and units.")
 
     def startup(self):
@@ -523,7 +528,7 @@ class App(tk.Tk):
         lines.extend(f"{s.name}, {s.feed:.10g}, {r.flows[i]:.10g}, {r.concentrations[i]:.10g}" for i,s in enumerate(c.species))
         if self.solved_benchmark:
             lines.extend(["",self.reference_text(self.solved_benchmark)])
-        lines.extend(["","Solved case inputs (JSON)",json.dumps(c.to_dict(),indent=2,ensure_ascii=False),"","Model: ideal mixing, single phase, constant Cp, constant liquid volume flow or ideal gas at fixed pressure; no shaft work.","References: Fogler, Essentials of Chemical Reaction Engineering (2e), chapters 1–6, 8, 11–13; Smith et al., Introduction to Chemical Engineering Thermodynamics (8e), chapters 2–4."])
+        lines.extend(["","Solved case inputs (JSON)",json.dumps(c.to_dict(),indent=2,ensure_ascii=False),"","Model: ideal mixing, single phase, constant Cp, constant liquid volume flow or selected single-phase gas EOS at fixed pressure; no shaft work.","References: Fogler, Essentials of Chemical Reaction Engineering (2e), chapters 1–6, 8, 11–13; Smith et al., Introduction to Chemical Engineering Thermodynamics (8e), chapters 2–4."])
         try:
             with open(path,"w",encoding="utf-8") as f: f.write("\n".join(lines))
             self.status.set("Report exported.")

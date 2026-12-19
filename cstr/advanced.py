@@ -77,6 +77,7 @@ def network_window(app):
 def add_tools(app,menu):
     menu.add_command(label="Reactor network…",command=lambda:network_window(app))
     menu.add_command(label="Stability and ignition/extinction…",command=lambda:stability_window(app))
+    menu.add_command(label="Cubic EOS properties…",command=lambda:eos_window(app))
 
 def stability_window(app):
     from .model import Model
@@ -101,3 +102,17 @@ def stability_window(app):
             return "\n".join(lines),(x,[("Required jacket T",y)],"Reactor temperature (K)","Jacket temperature (K)")
         return "\n".join(lines)
     return tool_window(app,"Stability and ignition/extinction","Classify steady states using liquid-state Jacobian eigenvalues. For a jacketed case, optionally trace the required jacket temperature and locate turning points. This is a local branch analysis, not an exhaustive bifurcation or safety assessment.",[("curve","Trace jacket locus? (yes/no)","no"),("points","Locus samples","121")],calculate)
+
+def eos_window(app):
+    from .eos import EOS_NAMES,gas_state,R
+    from .model import Species
+    def calculate(c,v):
+        t=float(v["t"]); p=float(v["p"])
+        s=Species(v["name"],tc=float(v["tc"]),pc=float(v["pc"]),omega=float(v["omega"]))
+        lines=["Pure-component vapor-root calculation","Model                   Z            V (L/mol)      H departure (J/mol)"]
+        for name in EOS_NAMES:
+            g=gas_state(name,t,p,[1],[s])
+            lines.append(f"{name:24} {g.z:12.8g} {g.z*R*t/(p*100):14.8g} {g.h_departure:16.8g}")
+            lines.append("  Admissible roots: "+", ".join(f"{z:.8g}" for z in g.roots))
+        return "\n".join(lines)
+    return tool_window(app,"Cubic EOS property calculator","Default inputs: Smith, Van Ness et al., 8th ed., Problem 3.46(d,e), p. 125 (SF6). Largest admissible root; does not establish stable vapor phase. Edit properties or use this calculator to check entered data.",[("name","Species","SF6"),("t","Temperature (K)",348.15),("p","Pressure (bar)",15),("tc","Critical T (K)",318.7),("pc","Critical P (bar)",37.6),("omega","Acentric factor",.286)],calculate,default_case=lambda:None)

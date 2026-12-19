@@ -2,6 +2,7 @@
 from dataclasses import dataclass, replace
 import numpy as np
 from .model import Model
+from .eos import EOS_NAMES
 
 @dataclass
 class Bank:
@@ -38,6 +39,8 @@ def rate_network(case, banks, recycle=0.0, tolerance=1e-9, max_iterations=300):
     Recycle is fraction of final effluent returned to fresh-feed mixer.
     Common pressure, chemistry and thermal mode; branch UA allocated by volume.
     """
+    if case.phase in EOS_NAMES:
+        raise ValueError("Network mixing currently supports liquid and ideal gas; cubic gases are supported in the single reactor.")
     model=Model(case)
     if not 0 <= recycle < .95 or not banks or not np.isfinite(recycle):
         raise ValueError("Provide at least one bank and recycle from 0 to <95%.")
