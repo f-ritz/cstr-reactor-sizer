@@ -9,7 +9,42 @@ permissions:
   contents: write
 
 jobs:
+  clean-release-notes:
+    if: contains(github.event.head_commit.message, '[release-notes-cleanup]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove publisher credit from existing release descriptions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, re, subprocess, tempfile
+          from pathlib import Path
+          tags = ["v1.0.0", "v1.0.1", "v1.1.0", "v1.2.0", "v1.3.0", "v1.4.0", "v1.5.0", "v2.0.0"]
+          def get_body(tag):
+              return json.loads(subprocess.check_output(["gh","release","view",tag,"--json","body"], text=True))["body"] or ""
+          for tag in tags:
+              old = get_body(tag)
+              new = re.sub(r"(?im)^- Publisher metadata:.*?The binaries remain unsigned\.[ \t]*$", "- The binaries remain unsigned.", old)
+              new = re.sub(r"(?i); publisher Fritz Wolfram\.", ".", new)
+              new = re.sub(r"(?i) and publisher metadata checks", " checks", new)
+              if re.search(r"(?i)Fritz Wolfram", new):
+                  raise SystemExit(f"Unexpected remaining publisher credit in {tag}; review manually.")
+              if old != new:
+                  with tempfile.TemporaryDirectory() as tmp:
+                      path = Path(tmp)/"notes.md"
+                      path.write_text(new,encoding="utf-8")
+                      subprocess.run(["gh","release","edit",tag,"--notes-file",str(path)],check=True)
+                  if get_body(tag).strip() != new.strip():
+                      raise SystemExit(f"Verification failed for {tag}")
+                  print(f"{tag}: cleaned and verified")
+              else:
+                  print(f"{tag}: already clean")
+          PY
   validate:
+    if: "!contains(github.event.head_commit.message, '[release-notes-cleanup]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
