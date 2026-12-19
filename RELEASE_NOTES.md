@@ -1,5 +1,5 @@
-# CSTR Designer 1.5.0
+# CSTR Designer 2.0.0
 
-Bounded isothermal operating-point optimization for minimum volume, maximum conversion, maximum desired-product yield and maximum desired/undesired selectivity, with a minimum conversion constraint. Uses sampled candidates and multistart local refinement; does not guarantee global optimality. The Fogler Example 8-4 intermediate-product optimum and first-order volume design are regression-tested.
+Graphical flowsheet builder: create and reorder series banks, add parallel reactors, edit volumes, split fractions and branch temperatures, set whole-effluent recycle, solve with visual and tabular results, save/open complete flowsheets and export reports. Includes all v1.1–v1.5 tools. Structured bank topology only; no arbitrary flowsheet graph or flash units. 52 automated computational tests and expanded packaged GUI smoke coverage.
 
 Fogler regression suite retained. Windows x64 installer and portable distribution; publisher Fritz Wolfram.

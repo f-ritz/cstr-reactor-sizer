@@ -12,7 +12,7 @@ def tool_window(app,title,description,fields,calculate,default_case=None):
     """Run solver work off the GUI thread and present a scrollable result."""
     from .ui import Plot
     if app.running: return
-    w=tk.Toplevel(app); w.title(title); w.geometry("850x620"); w.minsize(650,430)
+    w=tk.Toplevel(app); w.title(title); w.geometry("900x720"); w.minsize(650,430)
     w.transient(app)
     frame=ttk.Frame(w,padding=16); frame.pack(fill="both",expand=True)
     ttk.Label(frame,text=title,style="Title.TLabel").pack(anchor="w")
@@ -25,8 +25,11 @@ def tool_window(app,title,description,fields,calculate,default_case=None):
         ttk.Entry(form,textvariable=variables[key]).grid(row=i,column=1,sticky="ew",pady=3)
     form.columnconfigure(1,weight=1)
     bar=ttk.Frame(frame); bar.pack(fill="x",pady=12)
-    result=tk.Text(frame,wrap="none",font=("Consolas",10),height=12)
-    result.pack(fill="both",expand=True)
+    output=ttk.Frame(frame); output.pack(fill="both",expand=True)
+    result=tk.Text(output,wrap="none",font=("Consolas",10),height=9)
+    vs=ttk.Scrollbar(output,orient="vertical",command=result.yview); hs=ttk.Scrollbar(output,orient="horizontal",command=result.xview)
+    result.configure(yscrollcommand=vs.set,xscrollcommand=hs.set); result.grid(row=0,column=0,sticky="nsew"); vs.grid(row=0,column=1,sticky="ns"); hs.grid(row=1,column=0,sticky="ew")
+    output.rowconfigure(0,weight=1); output.columnconfigure(0,weight=1)
     result.configure(state="disabled")
     plot=None
     def show(s):
@@ -75,6 +78,8 @@ def network_window(app):
         [("banks","Bank volumes (L)","2; 2"),("splits","Split fractions (optional)",""),("recycle","Recycle fraction (%)","0")],calculate)
 
 def add_tools(app,menu):
+    from .flowsheet_ui import FlowsheetWindow
+    menu.add_command(label="Graphical flowsheet…",command=lambda:FlowsheetWindow(app))
     menu.add_command(label="Reactor network…",command=lambda:network_window(app))
     menu.add_command(label="Stability and ignition/extinction…",command=lambda:stability_window(app))
     menu.add_command(label="Cubic EOS properties…",command=lambda:eos_window(app))

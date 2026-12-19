@@ -24,6 +24,7 @@ Built for chemical engineering students, researchers and practicing engineers, t
 | **Reactor networks** | Rate series banks, parallel branches and whole-effluent recycle under Tools > Reactor network. |
 | **Nonideal mixing and RTD** | Rate liquid tanks-in-series with bypass/dead volume; plot residence-time distributions and fit tracer moments. |
 | **Operating-point optimization** | Search volume and temperature bounds to minimize volume or maximize conversion, net product yield or selectivity with a minimum conversion constraint. Isothermal only. |
+| **Graphical flowsheet** | Build, edit, solve and save series/parallel reactor banks and recycle visually; inspect individual vessels and export a report. |
 | **Project management** | Save and load JSON cases; export calculation reports and CSV analysis data. |
 
 ## Engineering basis
@@ -37,7 +38,7 @@ The software implements these equations independently. Fogler's worked examples 
 
 ## Verified textbook benchmarks
 
-The original validation suite includes 27 automated tests, including regression against seven Fogler cases. Those seven cases are available directly from the application's example selector, with source references and expected results shown in the interface.
+The current suite contains 52 automated tests, retaining all 27 original tests, including regression against seven Fogler cases. Those seven cases are available directly from the application's example selector, with source references and expected results shown in the interface.
 
 | Fogler example | Published reference | Calculated result |
 | --- | ---: | ---: |
@@ -67,6 +68,10 @@ Open [Releases](https://github.com/f-ritz/cstr-reactor-sizer/releases) and selec
 Publisher: **Fritz Wolfram**. Windows 10/11 x64. No Python installation or internet connection is required for either packaged distribution. Binaries are unsigned (the publisher field is not a signing certificate); verify that the download originates from this repository before running it. The build workflow also publishes downloadable artifacts under Actions.
 
 For cubic gas calculations choose Peng–Robinson or Soave–Redlich–Kwong in Setup and enter critical temperature (K), critical pressure (bar), and acentric factor in Components. The model uses classical quadratic mixing (binary interaction parameters zero), the largest admissible root and ideal-gas reference enthalpies with a cubic residual enthalpy correction. No fugacity, flash or phase stability calculations are included; restricted to single vapor phase. Tools > Cubic EOS properties reproduces Smith et al. Problem 3.46(d,e) inputs. Cubic EOS is not supported in reactor networks.
+
+## Graphical flowsheet
+
+Choose **Tools > Graphical flowsheet**. Add or reorder series banks, add parallel reactors, select a vessel in the diagram, edit its volume and optionally enter bank split fractions and branch temperatures, then apply. Set the recycle percentage and solve. The diagram displays reactor temperatures and the result table shows local conversion and outlet flow. Save/open a flowsheet JSON including the active reactor chemistry and operating case, or export an independent calculation report. Branches share chemistry, pressure and thermal mode; total UA is distributed by volume. Topology is intentionally restricted to sequential banks of parallel CSTRs and a whole-effluent recycle; arbitrary connections, separators, pressure changes and cubic-gas network mixing are not supported.
 
 ## Quick start
 
@@ -128,7 +133,7 @@ For gas models, temperature and pressure are used to calculate volume flow; no g
 
 The test suite compares results with analytical first-order, second-order, reversible, parallel and consecutive reaction cases, expanding ideal-gas stoichiometry, heat duties and adiabatic/jacket balances, transient analytical solutions and JSON round trips. It also checks seven selectable cases from six worked examples in Fogler with explicit source references, published outputs and rounding tolerances. See [BENCHMARKS.md](BENCHMARKS.md) for the verification table, including an inconsistency in the printed Example 12-3 result. The solver uses bounded residual checks, root polishing and fixed-temperature seeds for nonisothermal branches. Multistart may miss solutions, especially near turning points; a converged candidate does not establish stability. Volume sweeps follow the nearest-temperature candidate and can jump between branches.
 
-No built-in chemical property database, activity coefficients, phase equilibrium, dynamics of gas reactors, mechanical/safety sizing, catalyst transport limitation, plant-wide economic optimization or arbitrary reactor flowsheet is included. Use only within the assumptions above; independently verify process designs and obtain appropriate engineering and safety review.
+No built-in chemical property database, activity coefficients, phase equilibrium, dynamics of gas reactors, mechanical/safety sizing, catalyst transport limitation, plant-wide economic optimization or arbitrary flowsheet topology is included. Use only within the assumptions above; independently verify process designs and obtain appropriate engineering and safety review.
 
 ## Run from source
 
