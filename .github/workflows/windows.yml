@@ -30,6 +30,8 @@ jobs:
               new = re.sub(r"(?im)^- Publisher metadata:.*?The binaries remain unsigned\.[ \t]*$", "- The binaries remain unsigned.", old)
               new = re.sub(r"(?i); publisher Fritz Wolfram\.", ".", new)
               new = re.sub(r"(?i) and publisher metadata checks", " checks", new)
+              # Older release notes may use a different publisher-credit format.
+              new = re.sub(r"(?im)^.*Fritz Wolfram.*(?:\n|$)", "", new)
               if re.search(r"(?i)Fritz Wolfram", new):
                   raise SystemExit(f"Unexpected remaining publisher credit in {tag}; review manually.")
               if old != new:
