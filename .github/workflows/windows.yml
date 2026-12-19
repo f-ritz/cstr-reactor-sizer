@@ -30,14 +30,14 @@ jobs:
           architecture: x64
       - name: Install requirements
         run: python -m pip install -r requirements.txt pyinstaller pillow
+      - name: Generate application icon
+        run: python tools/make_icon.py
       - name: Validate Windows GUI
         run: |
           python -m unittest discover -s tests -v
           python main.py --smoke-test
-      - name: Generate application icon
-        run: python tools/make_icon.py
       - name: Bundle Windows application
-        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name CSTRDesigner --icon build-assets/cstr.ico main.py
+        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name CSTRDesigner --icon build-assets/cstr.ico --add-data "build-assets/cstr.ico:build-assets" --version-file tools/windows_version.txt main.py
       - name: Smoke test bundled application
         shell: pwsh
         run: |
@@ -51,8 +51,26 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
           & $iscc "installer\CSTRDesigner.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item README.md,LICENSE dist/CSTRDesigner/
+          Copy-Item README.md,BENCHMARKS.md,LICENSE dist/CSTRDesigner/
           Compress-Archive -Path dist/CSTRDesigner/* -DestinationPath installer/output/CSTR-Designer-Portable-x64.zip
+      - name: Verify publisher and installation
+        shell: pwsh
+        run: |
+          $exe = Get-Item ".\dist\CSTRDesigner\CSTRDesigner.exe"
+          $setup = Get-Item ".\installer\output\CSTR-Designer-Setup-x64.exe"
+          if ($exe.VersionInfo.CompanyName -ne "Fritz Wolfram") { throw "Executable publisher metadata mismatch" }
+          if ($setup.VersionInfo.CompanyName -ne "Fritz Wolfram") { throw "Installer publisher metadata mismatch" }
+          $installDir = Join-Path $env:RUNNER_TEMP "CSTRDesignerInstallTest"
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$installDir`"") -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer failed: $($proc.ExitCode)" }
+          $installedExe = Join-Path $installDir "CSTRDesigner.exe"
+          if (-not (Test-Path $installedExe)) { throw "Installed executable missing" }
+          $entry = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like "CSTR Designer*" -and $_.Publisher -eq "Fritz Wolfram" }
+          if (-not $entry) { throw "Uninstall registry publisher mismatch" }
+          $proc = Start-Process -FilePath $installedExe -ArgumentList "--smoke-test" -PassThru
+          if (-not $proc.WaitForExit(60000)) { $proc.Kill(); throw "Installed GUI timed out" }
+          if ($proc.ExitCode -ne 0) { throw "Installed GUI failed: $($proc.ExitCode)" }
+          Write-Host "Installer, EXE and registry publisher metadata verified."
       - uses: actions/upload-artifact@v4
         with:
           name: CSTR-Designer-Windows-x64

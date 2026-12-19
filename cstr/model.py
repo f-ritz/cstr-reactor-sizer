@@ -4,10 +4,10 @@ Internal units: L, s, mol, K, bar, J. Positive heat enters reactor.
 Reference species enthalpies in kJ/mol at 298.15 K.
 Rate law coefficients use concentrations in mol/L and rate in mol/(L s).
 """
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict, replace
 import math
 import numpy as np
-from scipy.optimize import least_squares
+from scipy.optimize import least_squares, root
 from scipy.integrate import solve_ivp
 
 R = 8.314462618
@@ -114,6 +114,7 @@ class Model:
         self.href = np.array([s.href*1000 for s in case.species], dtype=float)
         self.nu = np.zeros((len(self.names), len(case.reactions)))
         self.forward = []; self.reverse = []
+        self.excess = np.zeros(len(self.names), dtype=bool)
         for j,rx in enumerate(case.reactions):
             self.nu[:,j] = self.vector(rx.stoich)
             if not (np.any(self.nu[:,j] < 0) and np.any(self.nu[:,j] > 0)):
@@ -124,8 +125,10 @@ class Model:
                 raise ValueError(f"{rx.name}: rate constants and activation energies must be nonnegative; reference temperature must be positive.")
             if np.any(self.forward[-1] < 0) or np.any(self.reverse[-1] < 0):
                 raise ValueError(f"{rx.name}: negative reaction orders are not supported.")
-            if np.any((self.nu[:,j]<0) & (self.forward[-1]<=0)) or (rx.kr>0 and np.any((self.nu[:,j]>0) & (self.reverse[-1]<=0))):
-                raise ValueError(f"{rx.name}: consumed species must have positive orders to prevent consumption at zero concentration.")
+            # An apparent zero order for a consumed species (e.g. excess water)
+            # is permissible in steady state only while that species remains present.
+            self.excess |= (self.nu[:,j]<0) & (self.forward[-1]==0) & (rx.k>0)
+            self.excess |= (self.nu[:,j]>0) & (self.reverse[-1]==0) & (rx.kr>0)
         numeric = [case.flow,case.pressure,case.tin,case.temperature,case.ua,case.jacket,case.volume,case.conversion,case.tmin,case.tmax,case.vmax]
         if not np.all(np.isfinite(numeric)) or not np.all(np.isfinite(np.r_[self.fin,self.cp,self.href,self.nu.ravel(),np.ravel(self.forward),np.ravel(self.reverse)])):
             raise ValueError("All numerical inputs must be finite.")
@@ -199,15 +202,50 @@ class Model:
             return f,t,v
         def residual(x):
             f,t,v=unpack(x)
+            if not np.isfinite(t) or t<=0 or not np.all(np.isfinite(f)) or not np.isfinite(v):
+                return np.full(n+int(thermal)+int(design),1e100)
             mb,eb,_,_,_,_=self.balances(f,t,v)
             rr=list(mb/fscale)
             if thermal: rr.append(eb/self.escale)
             if design: rr.append((f[self.target]-self.fin[self.target]*(1-a.conversion))/self.fin[self.target])
             return np.array(rr)
         results=[]
+        def accept(x):
+            if not np.all(np.isfinite(x)): return False
+            f,t,v=unpack(x)
+            if t<a.tmin or t>a.tmax or not 0<v<=a.vmax or np.min(f)<-1e-10*fscale:
+                return False
+            f=np.maximum(f,0)
+            x=np.array(x,copy=True); x[:n]=f/fscale
+            err=float(np.max(np.abs(residual(x))))
+            mb,eb,required,c,q,rr=self.balances(f,t,v)
+            if err>1e-7 or q<=0 or f.sum()<=0 or not np.all(np.isfinite(np.r_[f,t,v,c,rr,required])):
+                return False
+            if np.any(f[self.excess]<=1e-8*fscale):
+                return False
+            conv=None if self.target is None or self.fin[self.target]<=0 else float(1-f[self.target]/self.fin[self.target])
+            if not any(abs(t-r.temperature)<1e-4 and abs(v-r.volume)<1e-5*max(1.,v) and np.max(np.abs(f-r.flows))<1e-6*fscale for r in results):
+                results.append(Result(float(v),float(t),f,c,rr,float(required/1000),float(v/self.qin),float(q),conv,err))
+            return True
+
+        def attempt(x0):
+            # Try an unconstrained root as a fast route/polish; accept only
+            # bounded, physically admissible candidates with checked residuals.
+            try:
+                sol=root(residual,x0,method="hybr",options={"xtol":1e-10})
+                if accept(sol.x): return
+            except (ValueError, FloatingPointError, OverflowError, ZeroDivisionError):
+                pass
+            try:
+                sol=least_squares(residual,x0,bounds=(lower,upper),xtol=1e-11,ftol=1e-11,gtol=1e-11,max_nfev=600,x_scale="jac")
+                if accept(sol.x): return
+                polished=root(residual,sol.x,method="hybr",options={"xtol":1e-10})
+                accept(polished.x)
+            except (ValueError, FloatingPointError, OverflowError, ZeroDivisionError):
+                pass
+
         temps=np.unique(np.clip([a.tin,a.temperature,a.jacket]+(list(np.linspace(a.tmin,a.tmax,9)) if thermal and multistart else []),a.tmin+1e-6,a.tmax-1e-6)) if thermal else [a.temperature]
         fractions=[.1,.5,.9] if multistart else [.5]
-        # Construct stoichiometric trial outlet flows using feasible partial extents.
         for t in temps:
             for frac in fractions:
                 f=np.maximum(self.fin.copy(),1e-8*fscale)
@@ -224,19 +262,23 @@ class Model:
                     net=-(self.nu@rr)[self.target]
                     guess=self.fin[self.target]*a.conversion/net if net>0 else max(a.volume,self.qin)
                     x0.append(min(max(guess,1e-9),a.vmax*.95)/vscale)
+                attempt(x0)
+        if thermal and multistart:
+            # Temperature-aware seeds: solve species balances at a grid of
+            # fixed temperatures, then seed the coupled solve with that state.
+            # This is especially helpful for consecutive reactions whose
+            # dominant product changes as temperature rises.
+            grid=np.linspace(a.tmin,a.tmax,33)
+            for t in grid:
                 try:
-                    sol=least_squares(residual,x0,bounds=(lower,upper),xtol=1e-11,ftol=1e-11,gtol=1e-11,max_nfev=600,x_scale="jac")
-                except (ValueError, FloatingPointError, OverflowError):
+                    iso=Model(replace(a,thermal="Isothermal",temperature=float(t)))
+                    candidates=iso.solve(multistart=False)
+                    for r in candidates:
+                        seed=list(np.maximum(r.flows/fscale,1e-12))+[t/tscale]
+                        if design: seed.append(r.volume/vscale)
+                        attempt(seed)
+                except ValueError:
                     continue
-                err=float(np.max(np.abs(residual(sol.x))))
-                f,t,v=unpack(sol.x)
-                mb,eb,required,c,q,rr=self.balances(f,t,v)
-                if err>1e-7 or q<=0 or f.sum()<=0 or v<=0 or not np.all(np.isfinite(np.r_[f,t,v,c,rr,required])):
-                    continue
-                conv=None if self.target is None or self.fin[self.target]<=0 else float(1-f[self.target]/self.fin[self.target])
-                if any(abs(t-r.temperature)<1e-4 and abs(v-r.volume)<1e-5*max(1,v) and np.max(np.abs(f-r.flows))<1e-6*fscale for r in results):
-                    continue
-                results.append(Result(float(v),float(t),f,c,rr,float(required/1000),float(v/self.qin),float(q),conv,err))
         if not results:
             raise ValueError("No feasible steady state found within the volume/temperature bounds. Check conversion, feed, kinetics and equilibrium; convergence is not proof that no solution exists.")
         return sorted(results,key=lambda r:(r.temperature,r.volume))
@@ -246,6 +288,8 @@ class Model:
         a=self.case
         if a.phase!="Liquid":
             raise ValueError("Startup currently supports constant-volume liquids only.")
+        if np.any(self.excess):
+            raise ValueError("Startup is not supported for apparent zero-order consumed species. Use a depletion-aware rate law for transient simulation.")
         if not np.isfinite(duration) or duration<=0 or not np.isfinite(volume) or volume<=0:
             raise ValueError("Duration and operating volume must be positive.")
         c0=self.fin/a.flow if initial_concentrations is None else np.asarray(initial_concentrations,dtype=float)

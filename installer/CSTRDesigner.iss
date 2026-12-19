@@ -1,12 +1,16 @@
 #define MyAppName "CSTR Designer"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppExeName "CSTRDesigner.exe"
 
 [Setup]
 AppId={{7CA8812A-CB0E-4D1B-98C1-8DD01B297E65}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppPublisher=CSTR Designer Project
+AppPublisher=Fritz Wolfram
+VersionInfoCompany=Fritz Wolfram
+VersionInfoVersion=1.0.1.0
+VersionInfoProductName=CSTR Designer
+VersionInfoProductVersion=1.0.1
 AppPublisherURL=https://github.com/f-ritz/cstr-reactor-sizer
 AppSupportURL=https://github.com/f-ritz/cstr-reactor-sizer/issues
 DefaultDirName={localappdata}\Programs\CSTR Designer
@@ -30,6 +34,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 [Files]
 Source: "..\dist\CSTRDesigner\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\BENCHMARKS.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

@@ -3,6 +3,8 @@ from __future__ import annotations
 import csv
 import json
 import math
+import sys
+from pathlib import Path
 from copy import deepcopy
 from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
@@ -10,7 +12,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import numpy as np
 from . import __version__
-from .model import Case, Species, Reaction, Model, example, EXAMPLES
+from .model import Case, Species, Reaction, Model
+from .benchmarks import BENCHMARKS, ALL_EXAMPLES, DEFAULT_EXAMPLE, get_example, FOGLER
 
 BG = "#f1f5f9"
 INK = "#1c3448"
@@ -115,6 +118,14 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(f"CSTR Designer {__version__}")
+        self.window_icon_applied=False
+        icon=Path(__file__).resolve().parents[1]/"build-assets"/"cstr.ico"
+        if sys.platform=="win32" and icon.is_file():
+            # Apply to this window AND as the default for child dialogs.
+            # PyInstaller bundles the same ICO used by Explorer and the installer.
+            self.iconbitmap(str(icon))
+            self.iconbitmap(default=str(icon))
+            self.window_icon_applied=True
         self.geometry("1120x780"); self.minsize(860,650)
         self.configure(bg=BG)
         style=ttk.Style(self)
@@ -127,7 +138,8 @@ class App(tk.Tk):
         style.configure("Primary.TButton",font=("Segoe UI",10,"bold"),padding=(12,6))
         style.configure("Treeview",rowheight=28)
         style.configure("Treeview.Heading",font=("Segoe UI",10,"bold"))
-        self.case=example(); self.results=[]; self.solved_case=None; self.chart_export=None
+        self.case=get_example(); self.results=[]; self.solved_case=None; self.chart_export=None
+        self.active_benchmark=None; self.solved_benchmark=None; self.loading_case=False
         self.vars={}; self.inputs={}; self.executor=ThreadPoolExecutor(max_workers=1); self.running=False
         self.protocol("WM_DELETE_WINDOW",self.close)
         self.make_menu(); self.make_header()
@@ -143,7 +155,7 @@ class App(tk.Tk):
         self.progress=ttk.Progressbar(footer,mode="indeterminate",length=120)
         self.solve_button=ttk.Button(footer,text="Solve reactor",style="Primary.TButton",command=self.solve)
         self.solve_button.pack(side="right",padx=(8,0))
-        self.load_case(self.case)
+        self.load_case(self.case,DEFAULT_EXAMPLE)
 
     def close(self):
         if self.running and not messagebox.askyesno("Calculation running","Close the application? The calculation will stop when its current task completes.",parent=self): return
@@ -156,7 +168,7 @@ class App(tk.Tk):
         file.add_separator(); file.add_command(label="Export calculation report…",command=self.export_report); file.add_command(label="Exit",command=self.close)
         menu.add_cascade(label="File",menu=file)
         helpmenu=tk.Menu(menu,tearoff=False); helpmenu.add_command(label="Quick start",command=self.help)
-        helpmenu.add_command(label="About and limitations",command=lambda:messagebox.showinfo("CSTR Designer",f"Version {__version__}\nPreliminary single-phase ideal CSTR modeling.\nNot a mechanical design or process safety tool.\nRead the included README for methods and assumptions.",parent=self))
+        helpmenu.add_command(label="About and limitations",command=lambda:messagebox.showinfo("CSTR Designer",f"Version {__version__}\nPublisher: Fritz Wolfram\nPreliminary single-phase ideal CSTR modeling.\nNot a mechanical design or process safety tool.\nRead the included README for methods and assumptions.",parent=self))
         menu.add_cascade(label="Help",menu=helpmenu); self.config(menu=menu)
 
     def make_header(self):
@@ -187,9 +199,11 @@ class App(tk.Tk):
         p=self.pages[0]
         self.heading(p,"Set your design objective","Start with an example, choose what you want to calculate, then review the feed and reaction tabs.")
         ex=ttk.LabelFrame(p,text="Load a worked example",padding=10); ex.pack(fill="x",pady=(0,10))
-        self.example_var=tk.StringVar(value=EXAMPLES[0])
-        ttk.Combobox(ex,textvariable=self.example_var,values=EXAMPLES,state="readonly",width=30).pack(side="left",padx=(0,8))
+        self.example_var=tk.StringVar(value=DEFAULT_EXAMPLE)
+        ttk.Combobox(ex,textvariable=self.example_var,values=ALL_EXAMPLES,state="readonly",width=46).pack(side="left",padx=(0,8))
         ttk.Button(ex,text="Load example",command=self.load_example).pack(side="left")
+        self.benchmark_info=ttk.Label(p,text="",style="Hint.TLabel",wraplength=860,justify="left")
+        self.benchmark_info.pack(anchor="w",pady=(0,7))
         grid=ttk.Frame(p); grid.pack(fill="x"); grid.columnconfigure((0,1),weight=1)
         a=ttk.LabelFrame(grid,text="Calculation",padding=10); a.grid(row=0,column=0,sticky="nsew",padx=(0,6))
         b=ttk.LabelFrame(grid,text="Operating conditions",padding=10); b.grid(row=0,column=1,sticky="nsew",padx=(6,0))
@@ -240,7 +254,7 @@ class App(tk.Tk):
         ttk.Button(box,text="Edit selected",command=lambda:self.selected_edit("reaction")).pack(side="left",padx=5)
         ttk.Button(box,text="Remove",command=lambda:self.remove("reaction")).pack(side="left")
         self.rx_tree.bind("<Double-1>",lambda _:self.selected_edit("reaction"))
-        ttk.Label(p,text="Example: A: -1; B: 1 represents A → B. For 2 A → B use A: -2; B: 1. Blank orders use stoichiometric exponents; custom orders are permitted for consumed species if positive. Rates use mol/L and mol/(L·s). Enter k in units consistent with your order.",style="Hint.TLabel",wraplength=800).pack(anchor="w")
+        ttk.Label(p,text="Example: A: -1; B: 1 represents A → B. For 2 A → B use A: -2; B: 1. Blank orders use stoichiometric exponents. Apparent zero-order consumed species must remain in excess; startup is disabled for these cases. Rates use mol/L and mol/(L·s). Enter k in units consistent with your order.",style="Hint.TLabel",wraplength=800).pack(anchor="w")
 
     def result_page(self):
         p=self.pages[3]; self.heading(p,"Steady-state results","Review the calculated reactor conditions, outlet composition and conservation residual.")
@@ -256,6 +270,8 @@ class App(tk.Tk):
         self.rate_label=ttk.Label(p,text="",wraplength=800,justify="left"); self.rate_label.pack(anchor="w",pady=(10,0))
         self.warning=ttk.Label(p,text="Steady-state candidates are not a guarantee of uniqueness or dynamic stability.",style="Hint.TLabel",wraplength=800)
         self.warning.pack(anchor="w",pady=(5,0))
+        self.benchmark_result=ttk.Label(p,text="",style="Hint.TLabel",wraplength=860,justify="left")
+        self.benchmark_result.pack(anchor="w",pady=(5,0))
 
     def analysis_page(self):
         p=self.pages[4]; self.heading(p,"Explore reactor behavior","Use the selected steady-state volume to simulate liquid startup or map the effect of volume.")
@@ -274,6 +290,10 @@ class App(tk.Tk):
         self.plot=Plot(p); self.plot.pack(fill="both",expand=True)
 
     def mark_dirty(self):
+        if self.loading_case: return
+        if self.active_benchmark:
+            self.active_benchmark=None
+            self.benchmark_info.configure(text="Inputs modified — the original published comparison no longer applies.")
         if hasattr(self,"status") and self.results:
             self.status.set("Inputs changed — results still show the last solved case. Solve again to update.")
 
@@ -293,11 +313,16 @@ class App(tk.Tk):
         names=[s.name for s in self.case.species]; self.inputs["target_species"].configure(values=names)
         if self.vars["target_species"].get() not in names and names: self.vars["target_species"].set(names[0])
 
-    def load_case(self,c):
-        self.case=deepcopy(c); self.results=[]; self.solved_case=None
+    def load_case(self,c,benchmark=None):
+        self.loading_case=True
+        self.case=deepcopy(c); self.results=[]; self.solved_case=None; self.solved_benchmark=None
         for k,v in self.vars.items():
-            value=getattr(c,k); v.set(fmt(value*100) if k=="conversion" else (fmt(value) if isinstance(value,(float,int)) else value))
+            value=getattr(c,k); v.set(f"{value*100:.12g}" if k=="conversion" else (f"{value:.12g}" if isinstance(value,(float,int)) else value))
         self.refresh_tables(); self.refresh_states()
+        self.loading_case=False
+        self.active_benchmark=benchmark if benchmark in BENCHMARKS else None
+        self.benchmark_info.configure(text=self.reference_text(self.active_benchmark))
+        self.benchmark_result.configure(text="")
         self.branch_box.configure(values=()); self.branch.set("")
         self.summary.configure(text="No results yet. Click Solve reactor.")
         for i in self.out_tree.get_children(): self.out_tree.delete(i)
@@ -308,8 +333,13 @@ class App(tk.Tk):
     def load_example(self):
         if self.running: return
         if messagebox.askyesno("Load example","Replace the current inputs with this example?",parent=self):
-            self.load_case(example(self.example_var.get()))
+            self.load_case(get_example(self.example_var.get()), self.example_var.get())
 
+    def reference_text(self,benchmark):
+        if benchmark not in BENCHMARKS: return ""
+        ref,answer=BENCHMARKS[benchmark]
+        return f"Published benchmark — {FOGLER}, {ref}. Expected: {answer}"
+    
     def current_case(self):
         c=deepcopy(self.case)
         for k,v in self.vars.items():
@@ -396,8 +426,10 @@ class App(tk.Tk):
         if self.running: return
         try: c=self.current_case(); m=Model(c)
         except Exception as e: messagebox.showerror("Check setup",str(e),parent=self); return
+        benchmark=self.active_benchmark
         def done(rs):
-            self.solved_case=c; self.results=rs
+            self.solved_case=c; self.results=rs; self.solved_benchmark=benchmark
+            self.benchmark_result.configure(text=self.reference_text(benchmark))
             self.branch_box.configure(values=[f"{i+1}. {r.temperature:.3f} K  |  {r.volume:.6g} L" for i,r in enumerate(rs)])
             self.branch_box.current(0); self.display_result()
             self.chart_export=None; self.plot.clear(); self.analysis_var.set("Select an analysis above."); self.plot_choice.configure(state="disabled")
@@ -487,6 +519,8 @@ class App(tk.Tk):
         if not path: return
         lines=[f"CSTR Designer {__version__} — calculation report","PRELIMINARY MODEL — independently verify before engineering use.",self.summary.cget("text"),self.rate_label.cget("text"),self.warning.cget("text"),"", "Outlet species: name, inlet mol/s, outlet mol/s, concentration mol/L"]
         lines.extend(f"{s.name}, {s.feed:.10g}, {r.flows[i]:.10g}, {r.concentrations[i]:.10g}" for i,s in enumerate(c.species))
+        if self.solved_benchmark:
+            lines.extend(["",self.reference_text(self.solved_benchmark)])
         lines.extend(["","Solved case inputs (JSON)",json.dumps(c.to_dict(),indent=2,ensure_ascii=False),"","Model: ideal mixing, single phase, constant Cp, constant liquid volume flow or ideal gas at fixed pressure; no shaft work.","References: Fogler, Essentials of Chemical Reaction Engineering (2e), chapters 1–6, 8, 11–13; Smith et al., Introduction to Chemical Engineering Thermodynamics (8e), chapters 2–4."])
         try:
             with open(path,"w",encoding="utf-8") as f: f.write("\n".join(lines))
