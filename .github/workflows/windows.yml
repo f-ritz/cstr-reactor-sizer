@@ -9,7 +9,39 @@ permissions:
   contents: write
 
 jobs:
+  clean-release-notes:
+    if: contains(github.event.head_commit.message, '[release-notes-cleanup]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove repeated release footer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, subprocess, tempfile
+          from pathlib import Path
+          footer = "Fogler regression suite retained. Windows x64 installer and portable distribution."
+          tags = ["v1.1.0", "v1.2.0", "v1.3.0", "v1.4.0", "v1.5.0", "v2.0.0"]
+          def get_body(tag):
+              return json.loads(subprocess.check_output(["gh","release","view",tag,"--json","body"], text=True))["body"] or ""
+          for tag in tags:
+              old = get_body(tag)
+              new = old.replace(footer, "").rstrip() + "\n"
+              if old.strip() != new.strip():
+                  with tempfile.TemporaryDirectory() as tmp:
+                      path = Path(tmp)/"notes.md"
+                      path.write_text(new,encoding="utf-8")
+                      subprocess.run(["gh","release","edit",tag,"--notes-file",str(path)],check=True)
+                  if get_body(tag).strip() != new.strip():
+                      raise SystemExit(f"Verification failed for {tag}")
+                  print(f"{tag}: cleaned and verified")
+              else:
+                  print(f"{tag}: already clean")
+          PY
   validate:
+    if: "!contains(github.event.head_commit.message, '[release-notes-cleanup]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
