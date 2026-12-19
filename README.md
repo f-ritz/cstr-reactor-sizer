@@ -65,7 +65,7 @@ Open [Releases](https://github.com/f-ritz/cstr-reactor-sizer/releases) and selec
 | CSTR-Designer-Setup-x64.exe | Run the installer; launch CSTR Designer from the Start menu. |
 | CSTR-Designer-Portable-x64.zip | Extract the entire archive to a folder and run CSTRDesigner.exe. Keep the accompanying files together. |
 
-Windows 10/11 x64. No Python installation or internet connection is required for either packaged distribution. Binaries are unsigned ; verify that the download originates from this repository before running it. The build workflow also publishes downloadable artifacts under Actions.
+Windows 10/11 x64. No Python installation or internet connection is required for either packaged distribution. Binaries are unsigned; verify that the download originates from this repository before running it. The build workflow also publishes downloadable artifacts under Actions.
 
 For cubic gas calculations choose Peng–Robinson or Soave–Redlich–Kwong in Setup and enter critical temperature (K), critical pressure (bar), and acentric factor in Components. The model uses classical quadratic mixing (binary interaction parameters zero), the largest admissible root and ideal-gas reference enthalpies with a cubic residual enthalpy correction. No fugacity, flash or phase stability calculations are included; restricted to single vapor phase. Tools > Cubic EOS properties reproduces Smith et al. Problem 3.46(d,e) inputs. Cubic EOS is not supported in reactor networks.
 
