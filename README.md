@@ -22,6 +22,7 @@ Built for chemical engineering students, researchers and practicing engineers, t
 | **Stability analysis** | Classify liquid equilibria via eigenvalues; trace jacket-temperature loci and candidate turning points under Tools. |
 | **Sensitivity analysis** | Examine conversion and temperature as reactor volume varies. |
 | **Reactor networks** | Rate series banks, parallel branches and whole-effluent recycle under Tools > Reactor network. |
+| **Nonideal mixing and RTD** | Rate liquid tanks-in-series with bypass/dead volume; plot residence-time distributions and fit tracer moments. |
 | **Project management** | Save and load JSON cases; export calculation reports and CSV analysis data. |
 
 ## Engineering basis

@@ -78,6 +78,8 @@ def add_tools(app,menu):
     menu.add_command(label="Reactor network…",command=lambda:network_window(app))
     menu.add_command(label="Stability and ignition/extinction…",command=lambda:stability_window(app))
     menu.add_command(label="Cubic EOS properties…",command=lambda:eos_window(app))
+    menu.add_command(label="Nonideal mixing and RTD…",command=lambda:rtd_window(app))
+    menu.add_command(label="Tracer RTD moments…",command=lambda:tracer_window(app))
 
 def stability_window(app):
     from .model import Model
@@ -116,3 +118,31 @@ def eos_window(app):
             lines.append("  Admissible roots: "+", ".join(f"{z:.8g}" for z in g.roots))
         return "\n".join(lines)
     return tool_window(app,"Cubic EOS property calculator","Default inputs: Smith, Van Ness et al., 8th ed., Problem 3.46(d,e), p. 125 (SF6). Largest admissible root; does not establish stable vapor phase. Edit properties or use this calculator to check entered data.",[("name","Species","SF6"),("t","Temperature (K)",348.15),("p","Pressure (bar)",15),("tc","Critical T (K)",318.7),("pc","Critical P (bar)",37.6),("omega","Acentric factor",.286)],calculate,default_case=lambda:None)
+
+def rtd_window(app):
+    from .rtd import nonideal_rating,tanks_rtd
+    def calculate(c,v):
+        n=int(v["n"]); bypass=float(v["bypass"])/100; dead=float(v["dead"])/100; vol=float(v["volume"])
+        r,product,conv,mean=nonideal_rating(c,vol,n,bypass,dead)
+        t=np.linspace(0,mean*max(4,1+5/np.sqrt(n)),301)
+        e,f=tanks_rtd(t,mean,n)
+        lines=[f"Nominal vessel volume: {vol:.7g} L",f"Active volume: {r.volume:.7g} L",
+               f"Active-path mean residence time: {mean:.7g} s",f"Overall mean residence time: {(1-bypass)*mean:.7g} s",
+               f"Overall bypass impulse mass at t=0: {bypass:.6g}",f"Overall conversion: {100*conv:.6g}%" if conv is not None else "Conversion undefined",
+               f"Product temperature: {product.temperature:.7g} K","Product mol/s: "+", ".join(f"{s.name}={f:.7g}" for s,f in zip(c.species,product.flows)),
+               "Continuous E(t) plotted; bypass impulse at zero is reported separately."]
+        return "\n".join(lines),(t,[("Continuous E(t)",(1-bypass)*e)],"Time (s)","E(t) (1/s)")
+    return tool_window(app,"Nonideal liquid mixing and RTD","Rate a tanks-in-series model with optional bypass and inactive volume. The nominal volume and current case determine the residence-time distribution; not a complete micromixing model.",[("volume","Nominal total volume (L)","4"),("n","Number of equal tanks","3"),("bypass","Bypass (%)","0"),("dead","Inactive volume (%)","0")],calculate)
+
+def tracer_window(app):
+    from .rtd import tracer_moments,tanks_rtd
+    def calculate(c,v):
+        t=np.array(numbers(v["times"])); signal=numbers(v["signal"])
+        e,mean,var,n=tracer_moments(t,signal)
+        lines=[f"Mean residence time: {mean:.7g} s",f"Variance: {var:.7g} s²",f"Moment-fit equivalent tanks: {n:.7g}",
+               "Baseline-correct first. Include the full tracer tail; truncation biases moments. A moment match does not determine the unique mixing model."]
+        ys=[("Normalized measured E(t)",e)]
+        if 1<=n<=1000: ys.append(("Moment-fit gamma E(t)",tanks_rtd(t,mean,n)[0]))
+        else: lines.append("Moment fit outside the supported gamma range.")
+        return "\n".join(lines),(t,ys,"Time (s)","E(t) (1/s)")
+    return tool_window(app,"Tracer RTD moments","Enter comma-separated sampling times and baseline-corrected tracer concentration/signal. The tool normalizes the area and calculates the mean, variance and equivalent tanks by moments.",[("times","Times (s)","0,1,2,3,4,5,6,8,10"),("signal","Tracer signals","0,0.4,0.6,0.5,0.3,0.18,0.09,0.02,0")],calculate,default_case=lambda:None)

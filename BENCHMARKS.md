@@ -52,3 +52,7 @@ The five calculated Example 12-6 states yield stable, unstable, stable, unstable
 ## Cubic EOS textbook exercise
 
 Smith, Van Ness, Abbott and Swihart, 8th ed., Table 3.1 and Problem 3.46(d,e), p. 125: SF6 at 348.15 K and 15 bar, Tc = 318.7 K, Pc = 37.6 bar, acentric factor = 0.286. PR computes Z = 0.88176026, V = 1.7016093 L/mol; SRK computes Z = 0.89491707, V = 1.7269991 L/mol. The values were independently verified using the fixed-point equation (3.48), not claimed as published numerical answers.
+
+## Nonideal mixing and RTD checks
+
+Fogler question Q5-5B, chapter 5, extends Example 5-2 to three 800-US-gallon CSTRs in series. At the rounded fresh flow 7.2 L/s and rate constant 0.0052 1/s, the independent formula X = 1 - (1 + kV/q)^(-3) provides the reference for the regression (not a printed solution). RTD exponential and gamma normalization/moment checks are analytical. Chapters 16–18 are listed as online chapters and are not included in the supplied printed-edition PDF.
