@@ -1,6 +1,53 @@
 # CSTR Designer
 
-A Windows desktop application for the process design and simulation of continuous stirred-tank reactors (CSTRs). Designed for use by engineering students and professionals who need transparent, reproducible preliminary calculations.
+**Continuous stirred-tank reactor design, rating and simulation for Windows.**
+
+CSTR Designer is an open-source chemical engineering application for solving coupled material and energy balances in ideal CSTRs. It calculates the reactor volume required for a specified conversion, predicts outlet composition and temperature at a given volume, and explores reactor behavior through steady-state and transient analysis.
+
+Built for chemical engineering students, researchers and practicing engineers, the software provides a guided desktop interface and makes the underlying calculation assumptions explicit.
+
+[Download for Windows](https://github.com/f-ritz/cstr-reactor-sizer/releases/latest) · [Textbook benchmarks](BENCHMARKS.md) · [Source code](https://github.com/f-ritz/cstr-reactor-sizer)
+
+## Capabilities
+
+| Module | Functionality |
+| --- | --- |
+| **Reactor design** | Size a CSTR for a target conversion. |
+| **Performance rating** | Determine conversion, outlet composition, residence time on an inlet flow basis, temperature and heat duty for a specified volume. |
+| **Reaction kinetics** | Define multiple, parallel, consecutive or reversible reactions using concentration-based power laws and Arrhenius temperature dependence. |
+| **Fluid models** | Constant-flow liquid mixtures or ideal-gas mixtures at specified pressure. |
+| **Thermal operation** | Isothermal, adiabatic and nonisothermal operation with constant-temperature utility heat exchange. |
+| **Steady-state analysis** | Search for distinct solutions of the nonlinear material and energy balances; select individual temperature branches. |
+| **Dynamic simulation** | Simulate constant-volume liquid reactor startup using stiff ODE integration. |
+| **Sensitivity analysis** | Examine conversion and temperature as reactor volume varies. |
+| **Project management** | Save and load JSON cases; export calculation reports and CSV analysis data. |
+
+## Engineering basis
+
+Two standard chemical engineering textbooks provide the principal theoretical references:
+
+- **H. Scott Fogler — _Essentials of Chemical Reaction Engineering_, 2nd edition (2018).** The reaction engineering methodology covers CSTR mole balances, reaction kinetics, stoichiometry, multiple reactions, energy balances and nonisothermal reactor analysis. Seven selectable cases are derived from six worked examples in the book.
+- **J. M. Smith, H. C. Van Ness, M. M. Abbott and M. T. Swihart — _Introduction to Chemical Engineering Thermodynamics_, 8th edition.** The thermodynamic framework informs the open-system energy balance, ideal-gas volumetric model, heat capacities, formation enthalpies and reaction heat calculations.
+
+The software implements these equations independently. Fogler's worked examples are used for numerical verification; the thermodynamics textbook is a theoretical reference, not a claim of exhaustive textbook validation.
+
+## Verified textbook benchmarks
+
+Version 1.0.1 includes 27 automated tests, including regression against seven Fogler cases. Those seven cases are available directly from the application's example selector, with source references and expected results shown in the interface.
+
+| Fogler example | Published reference | Calculated result |
+| --- | ---: | ---: |
+| 5-2(a) — volume design | 5,538 L | 5,538.46 L |
+| 5-2(b) — one parallel branch | 81% | 81.31% |
+| 8-4 — consecutive reactions | 3.16 h space time | 3.162 h |
+| 8-6 — complex reactions | 73% conversion | 73.37% |
+| 12-3 — adiabatic operation | 613 °R | 613.52 °R |
+| 12-4 — cooling coil | 563.7 °R; 36.4% | 563.53 °R; 36.12% |
+| 12-6 — multiple steady states | 5 distinct states | 5 distinct states |
+
+In Example 12-6, all five steady-state temperatures agree with the printed values within 2 K, with outlet concentrations within 0.0025 mol/L. Example 12-3 contains a discrepancy between the printed graphical conversion and its final equations; the solver is verified against the independently evaluated equations instead.
+
+See **[BENCHMARKS.md](BENCHMARKS.md)** for the full comparison, page numbers, unit conversions and numerical tolerances.
 
 ## Download
 
@@ -25,16 +72,6 @@ Publisher: **Fritz Wolfram**. Windows 10/11 x64. No Python installation or inter
 ### A first worked example
 
 The default is Fogler Example 5-2(a), using the rounded substitution in the worked solution: 58 mol/s ethylene oxide at 7.2 L/s, excess water, and apparent first-order kinetics at 55 °C. At 80% conversion, click Solve to obtain 5,538.46 L and 46.4 mol/s ethylene glycol. The app shows the reference and published result on Setup and Results; the isothermal benchmark concerns material balances, not heat duty. See [BENCHMARKS.md](BENCHMARKS.md).
-
-## Features
-
-- Design and rating calculations for arbitrary single-phase reaction networks.
-- Irreversible and reversible concentration power laws with Arrhenius temperature dependence.
-- Constant-volumetric-flow liquid or ideal-gas flow model at fixed absolute pressure.
-- Isothermal heat duty, adiabatic outlet temperature, and constant-temperature utility exchange through UA.
-- Numerical multistart search for multiple steady-state candidates.
-- Constant-volume liquid startup with stiff ODE integration; volume sensitivity analysis.
-- Editable species and reaction lists, guided defaults, persistent JSON input cases, text reports and CSV export.
 
 ## Model and units
 
@@ -97,13 +134,6 @@ python main.py
 ```
 
 Run numerical tests with `python -m unittest discover -s tests -v`. On a desktop session, `python main.py --smoke-test` opens the actual GUI and solves the default example.
-
-## References
-
-- H. Scott Fogler, *Essentials of Chemical Reaction Engineering*, 2nd ed., Prentice Hall, 2018. Chapters 1–6, 8, 11–13.
-- J. M. Smith, H. C. Van Ness, M. M. Abbott and M. T. Swihart, *Introduction to Chemical Engineering Thermodynamics*, 8th ed. Chapters 2–4.
-
-The implementation is original and uses the general physical equations; the textbooks are not bundled.
 
 ## License
 
