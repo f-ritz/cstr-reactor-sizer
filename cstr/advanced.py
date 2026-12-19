@@ -10,7 +10,7 @@ def numbers(s):
 
 def tool_window(app,title,description,fields,calculate,default_case=None):
     """Run solver work off the GUI thread and present a scrollable result."""
-    from .ui import fmt
+    from .ui import Plot
     if app.running: return
     w=tk.Toplevel(app); w.title(title); w.geometry("850x620"); w.minsize(650,430)
     w.transient(app)
@@ -28,7 +28,16 @@ def tool_window(app,title,description,fields,calculate,default_case=None):
     result=tk.Text(frame,wrap="none",font=("Consolas",10),height=12)
     result.pack(fill="both",expand=True)
     result.configure(state="disabled")
+    plot=None
     def show(s):
+        nonlocal plot
+        if not w.winfo_exists(): return
+        if isinstance(s,tuple):
+            s,data=s
+            if plot is None: plot=Plot(frame); plot.pack(fill="both",expand=True)
+            plot.set_data(*data)
+        elif plot is not None:
+            plot.destroy(); plot=None
         if not w.winfo_exists(): return
         result.configure(state="normal"); result.delete("1.0","end"); result.insert("1.0",s); result.configure(state="disabled")
     def run():
@@ -67,3 +76,28 @@ def network_window(app):
 
 def add_tools(app,menu):
     menu.add_command(label="Reactor network…",command=lambda:network_window(app))
+    menu.add_command(label="Stability and ignition/extinction…",command=lambda:stability_window(app))
+
+def stability_window(app):
+    from .model import Model
+    from .stability import stability,jacket_locus
+    from dataclasses import replace
+    def calculate(c,v):
+        m=Model(c)
+        rs=m.solve()
+        lines=["Local linear stability (eigenvalues in 1/s). Isothermal: composition states only. Nonisothermal: composition and temperature.",""]
+        for r in rs:
+            label,alpha,eigen=stability(m,r)
+            lines.append(f"T={r.temperature:.5g} K, V={r.volume:.6g} L: {label}; max Re(lambda)={alpha:.6g}")
+            lines.append("  Eigenvalues: "+", ".join(f"{x.real:.5g}{x.imag:+.5g}j" for x in eigen))
+        if v["curve"].strip().lower() in ("yes","y","1"):
+            r=rs[0]; c=replace(c,mode="Rating",volume=r.volume)
+            rows,folds=jacket_locus(c,int(v["points"]))
+            lines+=["","Candidate ignition/extinction folds (jacket K / reactor K):"]
+            lines += [f"{k}: {tj:.7g} / {t:.7g}" for k,t,tj in folds] or ["No extrema found within bounds."]
+            lines+=["","Reactor K     Jacket K      max Re(lambda)     Stability"]
+            lines.extend(f"{t:12.5f} {tj:12.5f} {a:16.6g} {s}" for t,tj,a,s in rows)
+            x=np.array([r[0] for r in rows]); y=np.array([r[1] for r in rows])
+            return "\n".join(lines),(x,[("Required jacket T",y)],"Reactor temperature (K)","Jacket temperature (K)")
+        return "\n".join(lines)
+    return tool_window(app,"Stability and ignition/extinction","Classify steady states using liquid-state Jacobian eigenvalues. For a jacketed case, optionally trace the required jacket temperature and locate turning points. This is a local branch analysis, not an exhaustive bifurcation or safety assessment.",[("curve","Trace jacket locus? (yes/no)","no"),("points","Locus samples","121")],calculate)

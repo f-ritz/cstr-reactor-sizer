@@ -44,3 +44,7 @@ python -m unittest discover -s tests -v
 ```
 
 The Fogler regressions are in `tests/test_fogler.py`. The Windows workflow also verifies the application GUI, packaged executable and per-user installation.
+
+## Additional stability verification
+
+The five calculated Example 12-6 states yield stable, unstable, stable, unstable, stable local classifications under the constant-volume liquid model. This classification is a computed result, not a quoted textbook answer. Analytical first-order eigenvalues and energy closure along the jacket locus are also tested.

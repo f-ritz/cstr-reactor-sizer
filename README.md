@@ -19,6 +19,7 @@ Built for chemical engineering students, researchers and practicing engineers, t
 | **Thermal operation** | Isothermal, adiabatic and nonisothermal operation with constant-temperature utility heat exchange. |
 | **Steady-state analysis** | Search for distinct solutions of the nonlinear material and energy balances; select individual temperature branches. |
 | **Dynamic simulation** | Simulate constant-volume liquid reactor startup using stiff ODE integration. |
+| **Stability analysis** | Classify liquid equilibria via eigenvalues; trace jacket-temperature loci and candidate turning points under Tools. |
 | **Sensitivity analysis** | Examine conversion and temperature as reactor volume varies. |
 | **Reactor networks** | Rate series banks, parallel branches and whole-effluent recycle under Tools > Reactor network. |
 | **Project management** | Save and load JSON cases; export calculation reports and CSV analysis data. |
